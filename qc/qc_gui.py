@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "5.1"
+VERSION = "5.2"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#0e0f12", "#17191f", "#eceef2", "#8b919e", "#d9a441"
 FONT = ("Helvetica Neue", 13)
@@ -98,13 +98,39 @@ class App(tk.Tk):
         self.log_box = scrolledtext.ScrolledText(
             self, height=12, font=("Menlo", 11), bg="#0a0b0e", fg="#b8bec9",
             insertbackground=FG, relief="flat", padx=10, pady=8)
-        self.log_box.pack(fill="both", expand=True, padx=24, pady=(0, 8))
+        self.log_box.pack(fill="x", padx=24, pady=(0, 8))
+        self.log_box.config(height=6)
+        tk.Label(self, text="QC 報告", font=("Helvetica Neue", 13, "bold"),
+                 bg=BG, fg=FG).pack(anchor="w", padx=24, pady=(6, 4))
+        self.report_label = tk.Label(self, text="尚未執行", font=FONT, bg=BG, fg=MUTED)
+        self.report_label.pack(anchor="w", padx=24)
+        cols = ("level", "type", "tc", "desc")
+        self.tree = ttk.Treeview(self, columns=cols, show="headings", height=8)
+        for c, t, w in (("level","程度",70),("type","類型",170),("tc","時間碼",110),("desc","說明",420)):
+            self.tree.heading(c, text=t); self.tree.column(c, width=w)
+        self.tree.pack(fill="both", expand=True, padx=24, pady=(4, 8))
         tk.Button(self, text="複製 Log", command=self.copy_log, font=FONT,
                   bg="#f2f3f5", fg="#16181d", activebackground="#d8dbe0",
                   activeforeground="#16181d", relief="flat", padx=16, pady=6).pack(anchor="e", padx=24, pady=(0, 20))
         self.log_box.bind("<Command-c>", lambda e: self.copy_log())
         self.log_box.bind("<Command-a>", lambda e: (self.log_box.tag_add("sel", "1.0", "end"), "break")[1])
         threading.Thread(target=lambda: self_update(self.log), daemon=True).start()
+
+    def show_report(self, result_path):
+        try:
+            d = json.loads(Path(result_path).read_text(encoding="utf-8"))
+        except Exception as e:
+            self.report_label.config(text=f"報告讀取失敗：{e}"); return
+        self.report_label.config(
+            text=f"{d.get('status','?')} · Shot {len(d.get('shots',[]))} · 異常 {len(d.get('events',[]))} · {d.get('meta','')}",
+            fg=ACCENT if d.get("status") != "PASS" else "#7bc47f")
+        for row in self.tree.get_children():
+            self.tree.delete(row)
+        for e in d.get("events", []):
+            self.tree.insert("", "end", values=(e.get("level"), e.get("type"),
+                                                e.get("timecode"), e.get("desc")))
+        if not d.get("events"):
+            self.tree.insert("", "end", values=("", "無異常", "", ""))
 
     def copy_log(self):
         try:
@@ -142,10 +168,10 @@ class App(tk.Tk):
                 if "完整解碼" in line:
                     self.after(0, lambda: self.progress_label.config(text="完整解碼檢查中…"))
             proc.wait()
-            report = Path(out_dir) / "report.html"
-            if report.exists():
-                self.log("完成，開啟報告")
-                webbrowser.open(report.resolve().as_uri())
+            result = Path(out_dir) / "result.json"
+            if result.exists():
+                self.log("完成，報告已載入下方")
+                self.after(0, lambda: self.show_report(result))
             self.after(0, lambda: (self.run_btn.config(state="normal", text="開始 QC"),
                                    self._set_controls("normal")))
         threading.Thread(target=work, daemon=True).start()
