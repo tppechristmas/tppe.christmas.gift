@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "4.8"
+VERSION = "4.9"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#16181d", "#21242c", "#f2f3f5", "#9aa0ab", "#e8b34b"
 FONT = ("Helvetica Neue", 13)
@@ -90,8 +90,20 @@ class App(tk.Tk):
         self.log_box = scrolledtext.ScrolledText(
             self, height=12, font=("Menlo", 11), bg="#101216", fg="#c9ced8",
             insertbackground=FG, relief="flat", padx=10, pady=8)
-        self.log_box.pack(fill="both", expand=True, padx=24, pady=(0, 24))
+        self.log_box.pack(fill="both", expand=True, padx=24, pady=(0, 8))
+        tk.Button(self, text="複製 Log", command=self.copy_log, font=FONT,
+                  bg="#f2f3f5", fg="#16181d", activebackground="#d8dbe0",
+                  activeforeground="#16181d", relief="flat", padx=16, pady=6).pack(anchor="e", padx=24, pady=(0, 20))
+        self.log_box.bind("<Command-c>", lambda e: self.copy_log())
+        self.log_box.bind("<Command-a>", lambda e: (self.log_box.tag_add("sel", "1.0", "end"), "break")[1])
         threading.Thread(target=lambda: self_update(self.log), daemon=True).start()
+
+    def copy_log(self):
+        try:
+            text = self.log_box.get("sel.first", "sel.last")
+        except tk.TclError:
+            text = self.log_box.get("1.0", "end").strip()
+        self.clipboard_clear(); self.clipboard_append(text); self.update()
 
     def log(self, msg):
         self.after(0, lambda: (self.log_box.insert("end", str(msg) + "\n"),
