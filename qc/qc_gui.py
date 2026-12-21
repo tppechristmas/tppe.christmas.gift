@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Resolve QC 圖形介面:選母版 -> 按開始 -> 開報告。啟動時自動檢查更新。"""
-import json, re, ssl, subprocess, sys, threading, urllib.request, webbrowser
+import json, re, ssl, subprocess, time, sys, threading, urllib.request, webbrowser
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "5.5"
+VERSION = "5.6"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#0e0f12", "#17191f", "#eceef2", "#8b919e", "#d9a441"
 FONT = ("Helvetica Neue", 13)
@@ -22,12 +22,12 @@ def _open(url, timeout):
 
 def self_update(log):
     try:
-        with _open(UPDATE_BASE + "version.json", 5) as r:
+        with _open(UPDATE_BASE + "version.json?t=" + str(int(time.time())), 5) as r:
             info = json.loads(r.read())
-        if info.get("version", "") <= VERSION:
+        if tuple(map(int, info.get("version","0").split("."))) <= tuple(map(int, VERSION.split("."))):
             log(f"已是最新版 V{VERSION}"); return
         for name in ("qc.py", "qc_gui.py"):
-            with _open(UPDATE_BASE + name, 15) as r:
+            with _open(UPDATE_BASE + name + "?t=" + str(int(time.time())), 15) as r:
                 (HERE / name).write_bytes(r.read())
         log(f"已更新到 V{info['version']}，請關閉重開")
         messagebox.showinfo("QC 更新", f"已更新到 V{info['version']}，請關閉視窗後重新打開")
