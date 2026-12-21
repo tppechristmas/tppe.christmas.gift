@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
 """Resolve QC 圖形介面:選母版 -> 按開始 -> 開報告。啟動時自動檢查更新。"""
-import json, os, subprocess, sys, threading, urllib.request, webbrowser
+import json, subprocess, sys, threading, urllib.request, webbrowser
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext
 
 HERE = Path(__file__).resolve().parent
-VERSION = "4.1"
+VERSION = "4.2"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
+BG, CARD, FG, MUTED, ACCENT = "#16181d", "#21242c", "#f2f3f5", "#9aa0ab", "#e8b34b"
+FONT = ("Helvetica Neue", 13)
 
 def self_update(log):
     try:
         with urllib.request.urlopen(UPDATE_BASE + "version.json", timeout=5) as r:
             info = json.loads(r.read())
         if info.get("version", "") <= VERSION:
-            log(f"已是最新版 V{VERSION}")
-            return
+            log(f"已是最新版 V{VERSION}"); return
         for name in ("qc.py", "qc_gui.py"):
             with urllib.request.urlopen(UPDATE_BASE + name, timeout=15) as r:
-                data = r.read()
-            (HERE / name).write_bytes(data)
+                (HERE / name).write_bytes(r.read())
         log(f"已更新到 V{info['version']}，請關閉重開")
         messagebox.showinfo("QC 更新", f"已更新到 V{info['version']}，請關閉視窗後重新打開")
     except Exception as e:
@@ -28,22 +28,42 @@ def self_update(log):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title(f"Resolve QC V{VERSION}")
-        self.geometry("720x520")
+        self.title("Resolve QC")
+        self.geometry("760x560")
+        self.configure(bg=BG)
         self.input_path = tk.StringVar()
         self.ollama = tk.BooleanVar()
-        tk.Label(self, text="母版檔案：").pack(anchor="w", padx=12, pady=(12, 2))
-        row = tk.Frame(self); row.pack(fill="x", padx=12)
-        tk.Entry(row, textvariable=self.input_path).pack(side="left", fill="x", expand=True)
-        tk.Button(row, text="選擇檔案…", command=self.pick).pack(side="left", padx=6)
-        tk.Checkbutton(self, text="Ollama AI 複查截圖（llava，需先安裝 Ollama）",
-                       variable=self.ollama).pack(anchor="w", padx=12, pady=8)
-        btns = tk.Frame(self); btns.pack(padx=12, anchor="w")
-        self.run_btn = tk.Button(btns, text="開始 QC", command=self.run, width=14)
+
+        tk.Label(self, text="Resolve QC", font=("Helvetica Neue", 26, "bold"),
+                 bg=BG, fg=FG).pack(anchor="w", padx=24, pady=(22, 0))
+        tk.Label(self, text=f"自動化影像檢查 · V{VERSION}", font=FONT,
+                 bg=BG, fg=MUTED).pack(anchor="w", padx=24, pady=(2, 18))
+
+        card = tk.Frame(self, bg=CARD, highlightthickness=1, highlightbackground="#2e323c")
+        card.pack(fill="x", padx=24)
+        tk.Label(card, text="母版檔案", font=("Helvetica Neue", 12, "bold"),
+                 bg=CARD, fg=MUTED).pack(anchor="w", padx=16, pady=(14, 6))
+        row = tk.Frame(card, bg=CARD); row.pack(fill="x", padx=16)
+        tk.Entry(row, textvariable=self.input_path, font=FONT, bg=BG, fg=FG,
+                 insertbackground=FG, relief="flat").pack(side="left", fill="x", expand=True, ipady=7)
+        tk.Button(row, text="選擇…", command=self.pick, font=FONT,
+                  bg="#2e323c", fg=FG, relief="flat", padx=14, pady=5).pack(side="left", padx=(8, 0))
+        tk.Checkbutton(card, text="Ollama AI 複查截圖（llava）", variable=self.ollama,
+                       font=FONT, bg=CARD, fg=FG, selectcolor=BG,
+                       activebackground=CARD, activeforeground=FG).pack(anchor="w", padx=12, pady=12)
+
+        btns = tk.Frame(self, bg=BG); btns.pack(fill="x", padx=24, pady=16)
+        self.run_btn = tk.Button(btns, text="開始 QC", command=self.run,
+                                 font=("Helvetica Neue", 15, "bold"), bg=ACCENT, fg="#16181d",
+                                 relief="flat", padx=28, pady=9)
         self.run_btn.pack(side="left")
-        tk.Button(btns, text="監看資料夾（Deliver 自動跑）", command=self.watch).pack(side="left", padx=8)
-        self.log_box = scrolledtext.ScrolledText(self, height=18)
-        self.log_box.pack(fill="both", expand=True, padx=12, pady=12)
+        tk.Button(btns, text="監看 Deliver 資料夾", command=self.watch, font=FONT,
+                  bg="#2e323c", fg=FG, relief="flat", padx=18, pady=9).pack(side="left", padx=10)
+
+        self.log_box = scrolledtext.ScrolledText(
+            self, height=12, font=("Menlo", 11), bg="#101216", fg="#c9ced8",
+            insertbackground=FG, relief="flat", padx=10, pady=8)
+        self.log_box.pack(fill="both", expand=True, padx=24, pady=(0, 24))
         threading.Thread(target=lambda: self_update(self.log), daemon=True).start()
 
     def log(self, msg):
@@ -55,7 +75,7 @@ class App(tk.Tk):
         if p: self.input_path.set(p)
 
     def _exec(self, args, out_dir):
-        self.run_btn.config(state="disabled")
+        self.run_btn.config(state="disabled", text="QC 進行中…")
         def work():
             proc = subprocess.Popen([sys.executable, str(HERE / "qc.py")] + args,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -66,7 +86,7 @@ class App(tk.Tk):
             if report.exists():
                 self.log("完成，開啟報告")
                 webbrowser.open(report.resolve().as_uri())
-            self.after(0, lambda: self.run_btn.config(state="normal"))
+            self.after(0, lambda: self.run_btn.config(state="normal", text="開始 QC"))
         threading.Thread(target=work, daemon=True).start()
 
     def run(self):
