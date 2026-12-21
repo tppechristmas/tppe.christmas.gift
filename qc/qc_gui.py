@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "5.9"
+VERSION = "6.0"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#0e0f12", "#17191f", "#eceef2", "#8b919e", "#d9a441"
 FONT = ("Helvetica Neue", 13)
@@ -116,7 +116,8 @@ class App(tk.Tk):
         self.progress_label.pack(anchor="w", padx=24)
         self.log_box = scrolledtext.ScrolledText(
             self, height=12, font=("Menlo", 11), bg="#0a0b0e", fg="#b8bec9",
-            insertbackground=FG, relief="flat", padx=10, pady=8)
+            insertbackground=FG, relief="flat", padx=10, pady=8,
+            selectbackground="#d9a441", selectforeground="#14100a")
         self.log_box.pack(fill="x", padx=24, pady=(0, 8))
         self.log_box.config(height=6)
         tk.Label(self, text="QC 報告", font=("Helvetica Neue", 13, "bold"),
