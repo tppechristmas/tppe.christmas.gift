@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "4.5"
+VERSION = "4.6"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#16181d", "#21242c", "#f2f3f5", "#9aa0ab", "#e8b34b"
 FONT = ("Helvetica Neue", 13)
@@ -61,7 +61,7 @@ class App(tk.Tk):
         prof_row = tk.Frame(self, bg=BG); prof_row.pack(fill="x", padx=24, pady=(14, 0))
         tk.Label(prof_row, text="交付規格：", font=FONT, bg=BG, fg=MUTED).pack(side="left")
         self.profile_menu = tk.OptionMenu(prof_row, self.profile,
-            "不檢查規格", "電視台（-23 LUFS）", "OTT（-26 LUFS）", "影院母版")
+            "不檢查規格", "電視台", "OTT", "影院母版")
         self.profile_menu.config(font=FONT, bg="#2e323c", fg=FG, relief="flat")
         self.profile_menu.pack(side="left")
         btns = tk.Frame(self, bg=BG); btns.pack(fill="x", padx=24, pady=16)
@@ -127,7 +127,7 @@ class App(tk.Tk):
         args = [p, "--out", str(out)]
         if self.ollama.get(): args += ["--ollama", "llava"]
         if self.fast.get(): args += ["--sample-fps", "1", "--skip-decode"]
-        prof_map = {"電視台（-23 LUFS）":"broadcast", "OTT（-26 LUFS）":"ott", "影院母版":"cinema"}
+        prof_map = {"電視台":"broadcast", "OTT":"ott", "影院母版":"cinema"}
         if self.profile.get() in prof_map: args += ["--profile", prof_map[self.profile.get()]]
         self._exec(args, out)
 
