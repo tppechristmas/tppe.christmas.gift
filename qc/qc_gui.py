@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "5.8"
+VERSION = "5.9"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#0e0f12", "#17191f", "#eceef2", "#8b919e", "#d9a441"
 FONT = ("Helvetica Neue", 13)
@@ -104,7 +104,12 @@ class App(tk.Tk):
                   activeforeground="#16181d", relief="flat", padx=18, pady=9).pack(side="left", padx=10)
 
         self.watch_label = tk.Label(self, text="監看資料夾：未選擇", font=FONT, bg=BG, fg=MUTED)
-        self.watch_label.pack(anchor="w", padx=24, pady=(0, 8))
+        watch_row = tk.Frame(self, bg=BG); watch_row.pack(fill="x", padx=24, pady=(0, 8))
+        self.watch_label.pack(in_=watch_row, side="left")
+        self.clear_watch_btn = tk.Button(watch_row, text="清空監看", command=self.clear_watch,
+            font=FONT, bg="#f2f3f5", fg="#16181d", activebackground="#d8dbe0",
+            activeforeground="#16181d", relief="flat", padx=12, pady=3)
+        self.clear_watch_btn.pack(side="left", padx=(12, 0))
         self.progress = ttk.Progressbar(self, maximum=100)
         self.progress.pack(fill="x", padx=24, pady=(0, 8))
         self.progress_label = tk.Label(self, text="", font=FONT, bg=BG, fg=MUTED)
@@ -171,6 +176,7 @@ class App(tk.Tk):
         def work():
             proc = subprocess.Popen([sys.executable, str(HERE / "qc.py")] + args,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            self.proc = proc
             for line in proc.stdout:
                 line = line.rstrip()
                 self.log(line)
@@ -207,6 +213,15 @@ class App(tk.Tk):
                      "--color", {"P3-D65":"p3d65","Rec.709":"rec709","P3-DCI":"p3dci"}[self.color.get()],
                      "--fps", self.fps.get()]
         self._exec(args, out)
+
+    def clear_watch(self):
+        proc = getattr(self, "proc", None)
+        if proc and proc.poll() is None:
+            proc.terminate()
+            self.log("已停止監看")
+        self.watch_label.config(text="監看資料夾：未選擇", fg=MUTED)
+        self.run_btn.config(state="normal", text="開始 QC")
+        self._set_controls("normal")
 
     def watch(self):
         d = filedialog.askdirectory(title="選 Deliver 輸出資料夾")
