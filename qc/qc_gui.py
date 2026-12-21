@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "5.6"
+VERSION = "5.8"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#0e0f12", "#17191f", "#eceef2", "#8b919e", "#d9a441"
 FONT = ("Helvetica Neue", 13)
@@ -45,6 +45,8 @@ class App(tk.Tk):
         self.ollama = tk.BooleanVar()
         self.fast = tk.BooleanVar(value=True)
         self.profile = tk.StringVar(value='不檢查規格')
+        self.color = tk.StringVar(value='P3-D65')
+        self.fps = tk.StringVar(value='24')
 
         header = tk.Frame(self, bg=BG); header.pack(fill="x", padx=24, pady=(22, 0))
         try:
@@ -77,9 +79,21 @@ class App(tk.Tk):
         prof_row = tk.Frame(self, bg=BG); prof_row.pack(fill="x", padx=24, pady=(14, 0))
         tk.Label(prof_row, text="交付規格：", font=FONT, bg=BG, fg=MUTED).pack(side="left")
         self.profile_menu = tk.OptionMenu(prof_row, self.profile,
-            "不檢查規格", "DCI 2K", "DCI 4K", "DCI Flat 2K", "DCI Flat 4K", "DCI Scope 2K", "DCI Scope 4K", "3840x2160", "1920x1080")
+            "不檢查規格",
+            "DCI 2K · 2048x1080 · P3 · 24fps", "DCI 4K · 4096x2160 · P3 · 24fps",
+            "DCI Flat 2K · 1998x1080 · P3 · 24fps", "DCI Flat 4K · 3996x2160 · P3 · 24fps",
+            "DCI Scope 2K · 2048x858 · P3 · 24fps", "DCI Scope 4K · 4096x1716 · P3 · 24fps",
+            "3840x2160 · Rec709/P3-D65 · 24fps", "1920x1080 · Rec709 · 24fps")
         self.profile_menu.config(font=FONT, bg="#2e323c", fg=FG, relief="flat")
         self.profile_menu.pack(side="left")
+        tk.Label(prof_row, text="Color Space：", font=FONT, bg=BG, fg=MUTED).pack(side="left", padx=(16, 0))
+        self.color_menu = tk.OptionMenu(prof_row, self.color, "P3-D65", "Rec.709", "P3-DCI")
+        self.color_menu.config(font=FONT, bg="#2e323c", fg=FG, relief="flat")
+        self.color_menu.pack(side="left")
+        tk.Label(prof_row, text="FPS：", font=FONT, bg=BG, fg=MUTED).pack(side="left", padx=(16, 0))
+        self.fps_menu = tk.OptionMenu(prof_row, self.fps, "24", "23.976")
+        self.fps_menu.config(font=FONT, bg="#2e323c", fg=FG, relief="flat")
+        self.fps_menu.pack(side="left")
         btns = tk.Frame(self, bg=BG); btns.pack(fill="x", padx=24, pady=16)
         self.run_btn = tk.Button(btns, text="開始 QC", command=self.run,
                                  font=("Helvetica Neue", 15, "bold"), bg=ACCENT, fg="#14100a", activebackground="#c1913a", activeforeground="#14100a",
@@ -148,7 +162,7 @@ class App(tk.Tk):
         if p: self.input_path.set(p)
 
     def _set_controls(self, state):
-        for w in (self.entry, self.pick_btn, self.ollama_chk, self.fast_chk, self.profile_menu, self.watch_btn):
+        for w in (self.entry, self.pick_btn, self.ollama_chk, self.fast_chk, self.profile_menu, self.color_menu, self.fps_menu, self.watch_btn):
             w.config(state=state)
 
     def _exec(self, args, out_dir):
@@ -184,8 +198,14 @@ class App(tk.Tk):
         args = [p, "--out", str(out)]
         if self.ollama.get(): args += ["--ollama", "llava"]
         if self.fast.get(): args += ["--sample-fps", "1", "--skip-decode"]
-        prof_map = {"DCI 2K":"dci2k", "DCI 4K":"dci4k", "DCI Flat 2K":"flat2k", "DCI Flat 4K":"flat4k", "DCI Scope 2K":"scope2k", "DCI Scope 4K":"scope4k", "3840x2160":"uhd", "1920x1080":"hd"}
-        if self.profile.get() in prof_map: args += ["--profile", prof_map[self.profile.get()]]
+        prof_map = {"DCI 2K · 2048x1080 · P3 · 24fps":"dci2k", "DCI 4K · 4096x2160 · P3 · 24fps":"dci4k",
+            "DCI Flat 2K · 1998x1080 · P3 · 24fps":"flat2k", "DCI Flat 4K · 3996x2160 · P3 · 24fps":"flat4k",
+            "DCI Scope 2K · 2048x858 · P3 · 24fps":"scope2k", "DCI Scope 4K · 4096x1716 · P3 · 24fps":"scope4k",
+            "3840x2160 · Rec709/P3-D65 · 24fps":"uhd", "1920x1080 · Rec709 · 24fps":"hd"}
+        if self.profile.get() in prof_map:
+            args += ["--profile", prof_map[self.profile.get()],
+                     "--color", {"P3-D65":"p3d65","Rec.709":"rec709","P3-DCI":"p3dci"}[self.color.get()],
+                     "--fps", self.fps.get()]
         self._exec(args, out)
 
     def watch(self):

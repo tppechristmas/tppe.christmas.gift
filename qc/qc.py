@@ -303,6 +303,8 @@ def main():
     ap.add_argument("--sample-fps", type=float, default=2)
     ap.add_argument("--ollama", default=None, help="本機 Ollama 視覺模型名,如 llava")
     ap.add_argument("--skip-decode", action="store_true")
+    ap.add_argument("--color", choices=["p3d65","rec709","p3dci"], default=None)
+    ap.add_argument("--fps", type=float, default=None)
     ap.add_argument("--profile", choices=list(PROFILES), default="none",
                     help="交付規格檢查:broadcast 電視台 / ott / cinema 影院")
     ap.add_argument("--watch", action="store_true", help="監看資料夾,新母版寫完自動 QC(V5-lite)")
