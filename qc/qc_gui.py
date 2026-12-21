@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext
 
 HERE = Path(__file__).resolve().parent
-VERSION = "4.2"
+VERSION = "4.3"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#16181d", "#21242c", "#f2f3f5", "#9aa0ab", "#e8b34b"
 FONT = ("Helvetica Neue", 13)
@@ -44,11 +44,11 @@ class App(tk.Tk):
         tk.Label(card, text="母版檔案", font=("Helvetica Neue", 12, "bold"),
                  bg=CARD, fg=MUTED).pack(anchor="w", padx=16, pady=(14, 6))
         row = tk.Frame(card, bg=CARD); row.pack(fill="x", padx=16)
-        tk.Entry(row, textvariable=self.input_path, font=FONT, bg=BG, fg=FG,
+        self.entry = tk.Entry(row, textvariable=self.input_path, font=FONT, bg=BG, fg=FG,
                  insertbackground=FG, relief="flat").pack(side="left", fill="x", expand=True, ipady=7)
-        tk.Button(row, text="選擇…", command=self.pick, font=FONT,
+        self.pick_btn = tk.Button(row, text="選擇…", command=self.pick, font=FONT,
                   bg="#2e323c", fg=FG, relief="flat", padx=14, pady=5).pack(side="left", padx=(8, 0))
-        tk.Checkbutton(card, text="Ollama AI 複查截圖（llava）", variable=self.ollama,
+        self.ollama_chk = tk.Checkbutton(card, text="Ollama AI 複查截圖（llava）", variable=self.ollama,
                        font=FONT, bg=CARD, fg=FG, selectcolor=BG,
                        activebackground=CARD, activeforeground=FG).pack(anchor="w", padx=12, pady=12)
 
@@ -57,7 +57,7 @@ class App(tk.Tk):
                                  font=("Helvetica Neue", 15, "bold"), bg=ACCENT, fg="#16181d",
                                  relief="flat", padx=28, pady=9)
         self.run_btn.pack(side="left")
-        tk.Button(btns, text="監看 Deliver 資料夾", command=self.watch, font=FONT,
+        self.watch_btn = tk.Button(btns, text="監看 Deliver 資料夾", command=self.watch, font=FONT,
                   bg="#2e323c", fg=FG, relief="flat", padx=18, pady=9).pack(side="left", padx=10)
 
         self.log_box = scrolledtext.ScrolledText(
@@ -74,8 +74,13 @@ class App(tk.Tk):
         p = filedialog.askopenfilename(filetypes=[("影片", "*.mov *.mp4 *.mxf"), ("全部", "*.*")])
         if p: self.input_path.set(p)
 
+    def _set_controls(self, state):
+        for w in (self.entry, self.pick_btn, self.ollama_chk, self.watch_btn):
+            w.config(state=state)
+
     def _exec(self, args, out_dir):
         self.run_btn.config(state="disabled", text="QC 進行中…")
+        self._set_controls("disabled")
         def work():
             proc = subprocess.Popen([sys.executable, str(HERE / "qc.py")] + args,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -86,7 +91,8 @@ class App(tk.Tk):
             if report.exists():
                 self.log("完成，開啟報告")
                 webbrowser.open(report.resolve().as_uri())
-            self.after(0, lambda: self.run_btn.config(state="normal", text="開始 QC"))
+            self.after(0, lambda: (self.run_btn.config(state="normal", text="開始 QC"),
+                                   self._set_controls("normal")))
         threading.Thread(target=work, daemon=True).start()
 
     def run(self):
