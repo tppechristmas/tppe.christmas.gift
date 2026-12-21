@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "5.4"
+VERSION = "5.5"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#0e0f12", "#17191f", "#eceef2", "#8b919e", "#d9a441"
 FONT = ("Helvetica Neue", 13)
@@ -77,7 +77,7 @@ class App(tk.Tk):
         prof_row = tk.Frame(self, bg=BG); prof_row.pack(fill="x", padx=24, pady=(14, 0))
         tk.Label(prof_row, text="交付規格：", font=FONT, bg=BG, fg=MUTED).pack(side="left")
         self.profile_menu = tk.OptionMenu(prof_row, self.profile,
-            "不檢查規格", "DCI 2K", "DCI 4K", "DCI Flat 2K", "DCI Flat 4K", "3840x2160", "1920x1080")
+            "不檢查規格", "DCI 2K", "DCI 4K", "DCI Flat 2K", "DCI Flat 4K", "DCI Scope 2K", "DCI Scope 4K", "3840x2160", "1920x1080")
         self.profile_menu.config(font=FONT, bg="#2e323c", fg=FG, relief="flat")
         self.profile_menu.pack(side="left")
         btns = tk.Frame(self, bg=BG); btns.pack(fill="x", padx=24, pady=16)
@@ -184,7 +184,7 @@ class App(tk.Tk):
         args = [p, "--out", str(out)]
         if self.ollama.get(): args += ["--ollama", "llava"]
         if self.fast.get(): args += ["--sample-fps", "1", "--skip-decode"]
-        prof_map = {"DCI 2K":"dci2k", "DCI 4K":"dci4k", "DCI Flat 2K":"flat2k", "DCI Flat 4K":"flat4k", "3840x2160":"uhd", "1920x1080":"hd"}
+        prof_map = {"DCI 2K":"dci2k", "DCI 4K":"dci4k", "DCI Flat 2K":"flat2k", "DCI Flat 4K":"flat4k", "DCI Scope 2K":"scope2k", "DCI Scope 4K":"scope4k", "3840x2160":"uhd", "1920x1080":"hd"}
         if self.profile.get() in prof_map: args += ["--profile", prof_map[self.profile.get()]]
         self._exec(args, out)
 

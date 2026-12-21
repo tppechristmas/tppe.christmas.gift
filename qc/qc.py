@@ -216,6 +216,8 @@ PROFILES = {
   "dci4k":  dict(name="DCI 4K", res=[(4096,2160)], codec=["prores"], color=["smpte431","smpte432"]),
   "flat2k": dict(name="DCI Flat 2K", res=[(1998,1080)], codec=["prores"], color=["smpte431","smpte432"]),
   "flat4k": dict(name="DCI Flat 4K", res=[(3996,2160)], codec=["prores"], color=["smpte431","smpte432"]),
+  "scope2k": dict(name="DCI Scope 2K", res=[(2048,858)], codec=["prores"], color=["smpte431","smpte432"]),
+  "scope4k": dict(name="DCI Scope 4K", res=[(4096,1716)], codec=["prores"], color=["smpte431","smpte432"]),
   "uhd":    dict(name="3840x2160", res=[(3840,2160)], codec=["prores"], color=["bt709","smpte432"]),
   "hd":     dict(name="1920x1080", res=[(1920,1080)], codec=["prores"], color=["bt709"]),
 }
