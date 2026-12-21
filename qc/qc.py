@@ -249,7 +249,7 @@ def run_one(a, inp, out):
         rows.append(f"<tr><td>{level}</td><td>{kind}</td><td>{tc(t,fps)}<br>{t:.1f}s</td>"
                     f"<td>{html.escape(desc)}</td><td>{img_html}</td><td>{html.escape(ai)}</td></tr>")
     status = "FAIL" if (dec_rc!=0 or any(e[2]=="FAIL" for e in events)) else ("WARNING" if events else "PASS")
-    meta = (f"Codec {vs.get('codec_name')} / {vs['width']}x{vs['height']} / {fps:.3f} fps / "
+    meta = (f"Codec {vs.get('codec_name')} {vs.get('profile','')} ({vs.get('codec_tag_string','')}) / {vs['width']}x{vs['height']} / {fps:.3f} fps / "
             f"長度 {float(info['format'].get('duration',0)):.1f}s / 音訊 "
             + (", ".join(f"{s.get('codec_name')} {s.get('channels')}ch {s.get('sample_rate')}Hz" for s in aud) or "無")
             + f" / 解碼檢查 {'OK' if dec_rc==0 else '錯誤: '+dec_err}"
