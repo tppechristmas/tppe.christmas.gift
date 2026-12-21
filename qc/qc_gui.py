@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Resolve QC 圖形介面:選母版 -> 按開始 -> 開報告。啟動時自動檢查更新。"""
-import json, subprocess, sys, threading, urllib.request, webbrowser
+import json, re, subprocess, sys, threading, urllib.request, webbrowser
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, messagebox, scrolledtext
+from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "4.3"
+VERSION = "4.4"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#16181d", "#21242c", "#f2f3f5", "#9aa0ab", "#e8b34b"
 FONT = ("Helvetica Neue", 13)
@@ -33,6 +33,7 @@ class App(tk.Tk):
         self.configure(bg=BG)
         self.input_path = tk.StringVar()
         self.ollama = tk.BooleanVar()
+        self.fast = tk.BooleanVar(value=True)
 
         tk.Label(self, text="Resolve QC", font=("Helvetica Neue", 26, "bold"),
                  bg=BG, fg=FG).pack(anchor="w", padx=24, pady=(22, 0))
@@ -50,7 +51,11 @@ class App(tk.Tk):
                   bg="#2e323c", fg=FG, relief="flat", padx=14, pady=5).pack(side="left", padx=(8, 0))
         self.ollama_chk = tk.Checkbutton(card, text="Ollama AI 複查截圖（llava）", variable=self.ollama,
                        font=FONT, bg=CARD, fg=FG, selectcolor=BG,
-                       activebackground=CARD, activeforeground=FG).pack(anchor="w", padx=12, pady=12)
+                       activebackground=CARD, activeforeground=FG).pack(anchor="w", padx=12, pady=(12, 0))
+        self.fast_chk = tk.Checkbutton(card, text="快速模式（取樣 1 fps、跳過完整解碼，約快一倍）",
+                       variable=self.fast, font=FONT, bg=CARD, fg=FG, selectcolor=BG,
+                       activebackground=CARD, activeforeground=FG)
+        self.fast_chk.pack(anchor="w", padx=12, pady=(4, 12))
 
         btns = tk.Frame(self, bg=BG); btns.pack(fill="x", padx=24, pady=16)
         self.run_btn = tk.Button(btns, text="開始 QC", command=self.run,
@@ -60,6 +65,10 @@ class App(tk.Tk):
         self.watch_btn = tk.Button(btns, text="監看 Deliver 資料夾", command=self.watch, font=FONT,
                   bg="#2e323c", fg=FG, relief="flat", padx=18, pady=9).pack(side="left", padx=10)
 
+        self.progress = ttk.Progressbar(self, maximum=100)
+        self.progress.pack(fill="x", padx=24, pady=(0, 8))
+        self.progress_label = tk.Label(self, text="", font=FONT, bg=BG, fg=MUTED)
+        self.progress_label.pack(anchor="w", padx=24)
         self.log_box = scrolledtext.ScrolledText(
             self, height=12, font=("Menlo", 11), bg="#101216", fg="#c9ced8",
             insertbackground=FG, relief="flat", padx=10, pady=8)
@@ -75,7 +84,7 @@ class App(tk.Tk):
         if p: self.input_path.set(p)
 
     def _set_controls(self, state):
-        for w in (self.entry, self.pick_btn, self.ollama_chk, self.watch_btn):
+        for w in (self.entry, self.pick_btn, self.ollama_chk, self.fast_chk, self.watch_btn):
             w.config(state=state)
 
     def _exec(self, args, out_dir):
@@ -85,7 +94,15 @@ class App(tk.Tk):
             proc = subprocess.Popen([sys.executable, str(HERE / "qc.py")] + args,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             for line in proc.stdout:
-                self.log(line.rstrip())
+                line = line.rstrip()
+                self.log(line)
+                m = re.search(r"約 (\d+)%", line)
+                if m:
+                    pct = int(m.group(1))
+                    self.after(0, lambda p=pct: (self.progress.config(value=p),
+                                                 self.progress_label.config(text=f"分析進度 {p}%")))
+                if "完整解碼" in line:
+                    self.after(0, lambda: self.progress_label.config(text="完整解碼檢查中…"))
             proc.wait()
             report = Path(out_dir) / "report.html"
             if report.exists():
@@ -102,6 +119,7 @@ class App(tk.Tk):
         out = HERE / ("qc-report-" + Path(p).stem[:40])
         args = [p, "--out", str(out)]
         if self.ollama.get(): args += ["--ollama", "llava"]
+        if self.fast.get(): args += ["--sample-fps", "1", "--skip-decode"]
         self._exec(args, out)
 
     def watch(self):
