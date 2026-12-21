@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "4.4"
+VERSION = "4.5"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#16181d", "#21242c", "#f2f3f5", "#9aa0ab", "#e8b34b"
 FONT = ("Helvetica Neue", 13)
@@ -34,6 +34,7 @@ class App(tk.Tk):
         self.input_path = tk.StringVar()
         self.ollama = tk.BooleanVar()
         self.fast = tk.BooleanVar(value=True)
+        self.profile = tk.StringVar(value='不檢查規格')
 
         tk.Label(self, text="Resolve QC", font=("Helvetica Neue", 26, "bold"),
                  bg=BG, fg=FG).pack(anchor="w", padx=24, pady=(22, 0))
@@ -57,6 +58,12 @@ class App(tk.Tk):
                        activebackground=CARD, activeforeground=FG)
         self.fast_chk.pack(anchor="w", padx=12, pady=(4, 12))
 
+        prof_row = tk.Frame(self, bg=BG); prof_row.pack(fill="x", padx=24, pady=(14, 0))
+        tk.Label(prof_row, text="交付規格：", font=FONT, bg=BG, fg=MUTED).pack(side="left")
+        self.profile_menu = tk.OptionMenu(prof_row, self.profile,
+            "不檢查規格", "電視台（-23 LUFS）", "OTT（-26 LUFS）", "影院母版")
+        self.profile_menu.config(font=FONT, bg="#2e323c", fg=FG, relief="flat")
+        self.profile_menu.pack(side="left")
         btns = tk.Frame(self, bg=BG); btns.pack(fill="x", padx=24, pady=16)
         self.run_btn = tk.Button(btns, text="開始 QC", command=self.run,
                                  font=("Helvetica Neue", 15, "bold"), bg=ACCENT, fg="#16181d",
@@ -84,7 +91,7 @@ class App(tk.Tk):
         if p: self.input_path.set(p)
 
     def _set_controls(self, state):
-        for w in (self.entry, self.pick_btn, self.ollama_chk, self.fast_chk, self.watch_btn):
+        for w in (self.entry, self.pick_btn, self.ollama_chk, self.fast_chk, self.profile_menu, self.watch_btn):
             w.config(state=state)
 
     def _exec(self, args, out_dir):
@@ -120,6 +127,8 @@ class App(tk.Tk):
         args = [p, "--out", str(out)]
         if self.ollama.get(): args += ["--ollama", "llava"]
         if self.fast.get(): args += ["--sample-fps", "1", "--skip-decode"]
+        prof_map = {"電視台（-23 LUFS）":"broadcast", "OTT（-26 LUFS）":"ott", "影院母版":"cinema"}
+        if self.profile.get() in prof_map: args += ["--profile", prof_map[self.profile.get()]]
         self._exec(args, out)
 
     def watch(self):

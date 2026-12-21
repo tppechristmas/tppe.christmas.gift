@@ -114,6 +114,7 @@ def analyze(path, sample_fps, w=320):
                           sat=float((fr.max(2)-fr.min(2)).mean()),
                           diff=diff,
                           black_ratio=float((gray<16).mean()),
+                          illegal_ratio=float(((gray<16)|(gray>235)).mean()),
                           white_ratio=float((gray>245).mean()),
                           **block_metrics(fr)))
         prev_gray = gray; idx += 1
@@ -208,12 +209,53 @@ def ollama_check(model, img_path):
     except Exception as e:
         return f"(Ollama 未執行:{e})"
 
+def loudness(path):
+    """EBU R128 響度(ffmpeg ebur128):整合響度 LUFS、True Peak。"""
+    try:
+        p = subprocess.run([FFMPEG,"-i",str(path),"-af","ebur128=peak=true","-f","null","-"],
+                           capture_output=True, text=True, timeout=3600)
+        import re
+        i = re.findall(r"I:\s+(-?[\d.]+) LUFS", p.stderr)
+        pk = re.findall(r"Peak:\s+(-?[\d.]+) dBFS", p.stderr)
+        return (float(i[-1]) if i else None, float(pk[-1]) if pk else None)
+    except Exception:
+        return None, None
+
+PROFILES = {
+  "none": None,
+  "broadcast": dict(name="電視台交付", lufs=(-24,-22), peak=-2.0, audio_sr=48000),
+  "ott": dict(name="OTT 交付", lufs=(-27,-25), peak=-2.0, audio_sr=48000),
+  "cinema": dict(name="影院母版", lufs=None, peak=-1.0, audio_sr=48000),
+}
+
 def run_one(a, inp, out):
     out = Path(out); (out/"shots").mkdir(parents=True, exist_ok=True)
     info, fps, stats = analyze(inp, a.sample_fps)
     vs = next(s for s in info["streams"] if s["codec_type"]=="video")
     aud = [s for s in info["streams"] if s["codec_type"]=="audio"]
     events, shots = detect(stats, fps)
+    # 合法範圍:整支平均超界比例過高才報(避免高光誤判)
+    ill = [x.get("illegal_ratio",0) for x in stats]
+    if ill and sum(ill)/len(ill) > 0.05:
+        events.append(("合法範圍超界", 0, "WARNING",
+                       f"平均 {sum(ill)/len(ill):.0%} 像素超出 16-235(全範圍素材/刻意高光請人工確認)"))
+    # 響度 + 交付 Profile
+    prof = PROFILES.get(getattr(a, "profile", "none"))
+    lufs = peak = None
+    if aud:
+        print("響度量測中（EBU R128）…", flush=True)
+        lufs, peak = loudness(inp)
+    if prof:
+        if prof["lufs"] and lufs is not None and not (prof["lufs"][0] <= lufs <= prof["lufs"][1]):
+            events.append((f"響度不符 {prof['name']}", 0, "WARNING",
+                           f"整合響度 {lufs} LUFS,規格 {prof['lufs'][0]}~{prof['lufs'][1]} LUFS"))
+        if peak is not None and peak > prof["peak"]:
+            events.append((f"True Peak 超標 {prof['name']}", 0, "FAIL",
+                           f"True Peak {peak} dBFS,上限 {prof['peak']} dBFS"))
+        for s_ in aud:
+            if int(s_.get("sample_rate",0)) != prof["audio_sr"]:
+                events.append((f"音訊取樣率不符 {prof['name']}", 0, "WARNING",
+                               f"{s_.get('sample_rate')}Hz,規格 {prof['audio_sr']}Hz"))
     if not a.skip_decode:
         print("完整解碼檢查中（檔案大會跑一陣子）…", flush=True)
     dec_rc, dec_err = (0,"") if a.skip_decode else decode_check(inp)
@@ -228,7 +270,9 @@ def run_one(a, inp, out):
     meta = (f"Codec {vs.get('codec_name')} / {vs['width']}x{vs['height']} / {fps:.3f} fps / "
             f"長度 {float(info['format'].get('duration',0)):.1f}s / 音訊 "
             + (", ".join(f"{s.get('codec_name')} {s.get('channels')}ch {s.get('sample_rate')}Hz" for s in aud) or "無")
-            + f" / 解碼檢查 {'OK' if dec_rc==0 else '錯誤: '+dec_err}")
+            + f" / 解碼檢查 {'OK' if dec_rc==0 else '錯誤: '+dec_err}"
+            + (f" / 響度 {lufs} LUFS, True Peak {peak} dBFS" if lufs is not None else "")
+            + f" / 色彩 {vs.get('color_space','?')}/{vs.get('color_transfer','?')}/{vs.get('color_primaries','?')} 範圍 {vs.get('color_range','?')}")
     shot_rows = "".join(f"<tr><td>{i+1}</td><td>{s.get('scene','-')}</td><td>{tc(s['start'],fps)}</td><td>{tc(s['end'],fps)}</td>"
                          f"<td>{s['luma']:.0f}</td><td>{[round(x) for x in s['rgb']]}</td></tr>"
                          for i,s in enumerate(shots))
@@ -276,6 +320,8 @@ def main():
     ap.add_argument("--sample-fps", type=float, default=2)
     ap.add_argument("--ollama", default=None, help="本機 Ollama 視覺模型名,如 llava")
     ap.add_argument("--skip-decode", action="store_true")
+    ap.add_argument("--profile", choices=list(PROFILES), default="none",
+                    help="交付規格檢查:broadcast 電視台 / ott / cinema 影院")
     ap.add_argument("--watch", action="store_true", help="監看資料夾,新母版寫完自動 QC(V5-lite)")
     ap.add_argument("--stable-seconds", type=float, default=10)
     ap.add_argument("--watch-interval", type=float, default=5)
