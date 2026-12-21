@@ -212,9 +212,12 @@ def ollama_check(model, img_path):
 
 PROFILES = {
   "none": None,
-  "broadcast": dict(name="電視台交付", audio_sr=48000),
-  "ott": dict(name="OTT 交付", audio_sr=48000),
-  "cinema": dict(name="影院母版", audio_sr=48000),
+  "dci2k":  dict(name="DCI 2K", res=[(2048,1080)], codec=["prores"], color=["smpte431","smpte432"]),
+  "dci4k":  dict(name="DCI 4K", res=[(4096,2160)], codec=["prores"], color=["smpte431","smpte432"]),
+  "flat2k": dict(name="DCI Flat 2K", res=[(1998,1080)], codec=["prores"], color=["smpte431","smpte432"]),
+  "flat4k": dict(name="DCI Flat 4K", res=[(3996,2160)], codec=["prores"], color=["smpte431","smpte432"]),
+  "uhd":    dict(name="3840x2160", res=[(3840,2160)], codec=["prores"], color=["bt709","smpte432"]),
+  "hd":     dict(name="1920x1080", res=[(1920,1080)], codec=["prores"], color=["bt709"]),
 }
 
 def run_one(a, inp, out):
