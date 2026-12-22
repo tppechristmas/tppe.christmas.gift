@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
 HERE = Path(__file__).resolve().parent
-VERSION = "6.0"
+VERSION = "6.1"
 UPDATE_BASE = "https://raw.githubusercontent.com/tppechristmas/tppe.christmas.gift/main/qc/"
 BG, CARD, FG, MUTED, ACCENT = "#0e0f12", "#17191f", "#eceef2", "#8b919e", "#d9a441"
 FONT = ("Helvetica Neue", 13)
@@ -65,12 +65,15 @@ class App(tk.Tk):
                  bg=CARD, fg=MUTED).pack(anchor="w", padx=16, pady=(14, 6))
         row = tk.Frame(card, bg=CARD); row.pack(fill="x", padx=16)
         self.entry = tk.Entry(row, textvariable=self.input_path, font=FONT, bg=BG, fg=FG,
-                 insertbackground=FG, relief="flat").pack(side="left", fill="x", expand=True, ipady=7)
+                 insertbackground=FG, relief="flat")
+        self.entry.pack(side="left", fill="x", expand=True, ipady=7)
         self.pick_btn = tk.Button(row, text="選擇…", command=self.pick, font=FONT,
-                  bg="#f2f3f5", fg="#16181d", activebackground="#d8dbe0", activeforeground="#16181d", relief="flat", padx=14, pady=5).pack(side="left", padx=(8, 0))
+                  bg="#f2f3f5", fg="#16181d", activebackground="#d8dbe0", activeforeground="#16181d", relief="flat", padx=14, pady=5)
+        self.pick_btn.pack(side="left", padx=(8, 0))
         self.ollama_chk = tk.Checkbutton(card, text="Ollama AI 複查截圖（llava）", variable=self.ollama,
                        font=FONT, bg=CARD, fg=FG, selectcolor=BG,
-                       activebackground=CARD, activeforeground=FG).pack(anchor="w", padx=12, pady=(12, 0))
+                       activebackground=CARD, activeforeground=FG)
+        self.ollama_chk.pack(anchor="w", padx=12, pady=(12, 0))
         self.fast_chk = tk.Checkbutton(card, text="快速模式（取樣 1 fps、跳過完整解碼，約快一倍）",
                        variable=self.fast, font=FONT, bg=CARD, fg=FG, selectcolor=BG,
                        activebackground=CARD, activeforeground=FG)
@@ -101,7 +104,8 @@ class App(tk.Tk):
         self.run_btn.pack(side="left")
         self.watch_btn = tk.Button(btns, text="監看 Deliver 資料夾", command=self.watch, font=FONT,
                   bg="#f2f3f5", fg="#16181d", activebackground="#d8dbe0",
-                  activeforeground="#16181d", relief="flat", padx=18, pady=9).pack(side="left", padx=10)
+                  activeforeground="#16181d", relief="flat", padx=18, pady=9)
+        self.watch_btn.pack(side="left", padx=10)
 
         self.watch_label = tk.Label(self, text="監看資料夾：未選擇", font=FONT, bg=BG, fg=MUTED)
         watch_row = tk.Frame(self, bg=BG); watch_row.pack(fill="x", padx=24, pady=(0, 8))
@@ -129,11 +133,19 @@ class App(tk.Tk):
         for c, t, w in (("level","程度",70),("type","類型",170),("tc","時間碼",110),("desc","說明",420)):
             self.tree.heading(c, text=t); self.tree.column(c, width=w)
         self.tree.pack(fill="both", expand=True, padx=24, pady=(4, 8))
-        tk.Button(self, text="複製 Log", command=self.copy_log, font=FONT,
+        bottom = tk.Frame(self, bg=BG); bottom.pack(fill="x", padx=24, pady=(0, 20))
+        tk.Button(bottom, text="檢查更新", command=self.check_update, font=FONT,
                   bg="#f2f3f5", fg="#16181d", activebackground="#d8dbe0",
-                  activeforeground="#16181d", relief="flat", padx=16, pady=6).pack(anchor="e", padx=24, pady=(0, 20))
+                  activeforeground="#16181d", relief="flat", padx=16, pady=6).pack(side="right", padx=(8, 0))
+        tk.Button(bottom, text="複製 Log", command=self.copy_log, font=FONT,
+                  bg="#f2f3f5", fg="#16181d", activebackground="#d8dbe0",
+                  activeforeground="#16181d", relief="flat", padx=16, pady=6).pack(side="right")
         self.log_box.bind("<Command-c>", lambda e: self.copy_log())
         self.log_box.bind("<Command-a>", lambda e: (self.log_box.tag_add("sel", "1.0", "end"), "break")[1])
+        threading.Thread(target=lambda: self_update(self.log), daemon=True).start()
+
+    def check_update(self):
+        self.log("檢查更新中…")
         threading.Thread(target=lambda: self_update(self.log), daemon=True).start()
 
     def show_report(self, result_path):
@@ -169,7 +181,8 @@ class App(tk.Tk):
 
     def _set_controls(self, state):
         for w in (self.entry, self.pick_btn, self.ollama_chk, self.fast_chk, self.profile_menu, self.color_menu, self.fps_menu, self.watch_btn):
-            w.config(state=state)
+            if w is not None:
+                w.config(state=state)
 
     def _exec(self, args, out_dir):
         self.run_btn.config(state="disabled", text="QC 進行中…")
